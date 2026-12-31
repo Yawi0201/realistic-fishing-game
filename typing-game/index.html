@@ -1,45 +1,353 @@
-<!doctype html>
-<html lang="zh-Hant">
+<!DOCTYPE html>
+<html lang="zh-TW">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TYPE MASTER｜英打競速挑戰</title>
-<style>
-:root{color-scheme:dark;--bg:#080d19;--panel:#111b2d;--line:#263750;--cyan:#55e6ff;--text:#edf5ff;--muted:#8fa4bf;--green:#65e6a4}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#152b48 0,#080d19 60%);font-family:Inter,"Noto Sans TC",Arial,sans-serif;color:var(--text);display:grid;place-items:center;padding:22px}
-main{width:min(920px,100%)}header{text-align:center;margin-bottom:22px}h1{font-size:clamp(32px,6vw,54px);letter-spacing:4px;margin:0;color:var(--cyan);text-shadow:0 0 24px #55e6ff55}header p{color:var(--muted);margin:8px 0}
-.panel{background:#111b2ddd;border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 20px 70px #0006}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.stat{background:#0b1424;border:1px solid var(--line);border-radius:13px;padding:13px;text-align:center}.stat small{display:block;color:var(--muted);font-size:11px;letter-spacing:1px}.stat strong{display:block;font-size:27px;margin-top:5px;font-variant-numeric:tabular-nums}
-.controls{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:20px 0}.controls button,.controls select{border:1px solid #36516e;background:#17263c;color:var(--text);border-radius:10px;padding:11px 16px;font-size:14px;cursor:pointer}.controls button.primary{background:var(--cyan);color:#06111e;font-weight:800;border-color:var(--cyan)}button:disabled{opacity:.45;cursor:not-allowed}
-.stage{background:#091321;border:1px solid #20334d;border-radius:16px;padding:25px;text-align:center}.hint{font-size:12px;color:var(--muted);letter-spacing:2px}.word{font-size:clamp(35px,8vw,64px);font-weight:800;letter-spacing:2px;margin:16px 0;color:#fff;overflow-wrap:anywhere}.word .typed{color:var(--green)}.word .rest{color:#637b98}
-input{width:100%;margin-top:14px;background:#101e31;border:1px solid #36516e;border-radius:12px;padding:16px;color:#fff;text-align:center;font-size:22px;outline:none}input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #55e6ff20}input:disabled{opacity:.5}
-.message{min-height:25px;text-align:center;color:var(--muted);margin-top:13px}.message.good{color:var(--green)}.message.bad{color:#ff8b8b}.bottom{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin-top:17px}.result{display:none;text-align:center;padding:20px}.result h2{color:var(--cyan)}.result strong{font-size:42px;display:block}.result p{color:var(--muted)}
-@media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}.panel{padding:14px}.stage{padding:18px}}
-</style></head>
-<body><main>
-<header><h1>TYPE MASTER</h1><p>英打競速挑戰 · TYPE FAST, STAY SHARP.</p></header>
-<section class="panel">
-<div class="stats">
-<div class="stat"><small>TIME REMAINING</small><strong id="time">60</strong></div>
-<div class="stat"><small>SCORE</small><strong id="score">0</strong></div>
-<div class="stat"><small>COMBO</small><strong id="combo">0</strong></div>
-<div class="stat"><small>ACCURACY</small><strong id="accuracy">100%</strong></div>
-</div>
-<div class="controls"><label>難度 <select id="level"><option value="0">初級 Beginner</option><option value="1" selected>中級 Intermediate</option><option value="2">高級 Advanced</option></select></label><button class="primary" id="start">開始挑戰</button><button id="reset">重新開始</button></div>
-<div class="stage"><div class="hint" id="hint">READY TO TYPE?</div><div class="word" id="word">PRESS START</div><input id="entry" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="在這裡輸入英文單字" disabled><div class="message" id="message">選擇難度後，按下「開始挑戰」。60 秒內盡可能輸入正確單字！</div></div>
-<div class="bottom"><span>正確字數：<b id="correct">0</b></span><span>錯誤次數：<b id="errors">0</b></span><span>最高分：<b id="best">0</b></span></div>
-<div class="result" id="result"><h2>挑戰結束！</h2><strong id="finalScore">0</strong><p id="summary"></p><button class="primary" id="again">再挑戰一次</button></div>
-</section></main>
-<script>
-const banks=[
-["apple","book","chair","dream","green","happy","light","music","phone","water","school","friend","window","orange","family","morning","travel","little","people","summer"],
-["journey","courage","balance","capture","digital","freedom","improve","journey","natural","pattern","quality","success","thought","weather","between","creative","discover","language","practice","remember"],
-["ambitious","architecture","consequence","determination","environment","extraordinary","hypothesis","intelligence","nevertheless","opportunity","philosophy","significant","sophisticated","sustainable","transformation","unpredictable","vocabulary","responsibility","communication","perseverance"]
-];
-const $=id=>document.getElementById(id);let running=false,remaining=60,score=0,combo=0,correct=0,errors=0,total=0,current="",timer=null,best=0;
-function pick(){let a=banks[+$("level").value];let w=a[Math.floor(Math.random()*a.length)];if(w===current&&a.length>1)return pick();current=w;$("word").textContent=w;$("entry").value="";$("hint").textContent="TYPE THE WORD BELOW";}
-function render(){ $("time").textContent=remaining;$("score").textContent=score;$("combo").textContent=combo;$("correct").textContent=correct;$("errors").textContent=errors;$("accuracy").textContent=(total?Math.round(correct/(correct+errors)*100):100)+"%";$("best").textContent=best;}
-function start(){clearInterval(timer);running=true;remaining=60;score=combo=correct=errors=total=0;$("result").style.display="none";$("entry").disabled=false;$("level").disabled=true;$("message").className="message";$("message").textContent="開始！輸入單字後按 Enter。";pick();render();$("entry").focus();timer=setInterval(()=>{remaining--;render();if(remaining<=0)finish();},1000);$("start").disabled=true;}
-function finish(){running=false;clearInterval(timer);$("entry").disabled=true;$("level").disabled=false;$("start").disabled=false;$("hint").textContent="TIME IS UP";$("word").textContent="CHALLENGE COMPLETE";best=Math.max(best,score);$("finalScore").textContent=score+" 分";$("summary").textContent="正確 "+correct+" 字 · 錯誤 "+errors+" 次 · 準確率 "+(total?Math.round(correct/(correct+errors)*100):100)+"%";$("result").style.display="block";render();}
-$("entry").addEventListener("keydown",e=>{if(e.key!=="Enter"||!running)return;let val=$("entry").value.trim();if(!val)return;total++;if(val.toLowerCase()===current.toLowerCase()){correct++;combo++;score+=10+Math.min(combo-1,10)*2;$("message").className="message good";$("message").textContent="正確！+"+(10+Math.min(combo-1,10)*2)+" 分";pick();}else{errors++;combo=0;$("message").className="message bad";$("message").textContent="再試一次，注意拼字！";$("entry").select();}render();});
-$("start").onclick=start;$("reset").onclick=()=>{clearInterval(timer);running=false;$("entry").disabled=true;$("level").disabled=false;$("start").disabled=false;remaining=60;score=combo=correct=errors=total=0;$("hint").textContent="READY TO TYPE?";$("word").textContent="PRESS START";$("message").className="message";$("message").textContent="選擇難度後，按下「開始挑戰」。";$("result").style.display="none";render();};$("again").onclick=start;render();
-</script></body></html>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>霓虹打字防禦戰 | Neon Typing Defense</title>
+  <style>
+    :root {
+      --bg-color: #0b0e14;
+      --panel-bg: rgba(20, 26, 38, 0.85);
+      --neon-cyan: #00f3ff;
+      --neon-pink: #ff007f;
+      --neon-green: #00ff66;
+      --neon-yellow: #ffe600;
+      --text-color: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background-color: var(--bg-color); color: var(--text-color);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      overflow: hidden; height: 100vh; display: flex; flex-direction: column;
+    }
+    .hud {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 15px 30px; background: var(--panel-bg);
+      border-bottom: 1px solid rgba(0, 243, 255, 0.3);
+      box-shadow: 0 4px 20px rgba(0, 243, 255, 0.1); z-index: 10;
+    }
+    .hud-group { display: flex; gap: 25px; align-items: center; }
+    .stat-box { display: flex; flex-direction: column; align-items: center; }
+    .stat-label { font-size: 0.75rem; color: #94a3b8; letter-spacing: 1px; }
+    .stat-value {
+      font-size: 1.4rem; font-weight: bold; color: var(--neon-cyan);
+      text-shadow: 0 0 8px rgba(0, 243, 255, 0.6); font-family: 'Courier New', monospace;
+    }
+    .stat-value.combo { color: var(--neon-yellow); text-shadow: 0 0 8px rgba(255, 230, 0, 0.6); }
+    .stat-value.hp { color: var(--neon-pink); text-shadow: 0 0 8px rgba(255, 0, 127, 0.6); }
+    .mute-btn {
+      background: transparent; border: 1px solid var(--neon-cyan); color: var(--neon-cyan);
+      padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.9rem; transition: all 0.2s;
+    }
+    .mute-btn:hover { background: rgba(0, 243, 255, 0.2); }
+    #game-container {
+      position: relative; flex: 1; width: 100%; overflow: hidden;
+      background: radial-gradient(circle at 50% 0%, #1a233a 0%, #0b0e14 75%);
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    .defense-line {
+      position: absolute; bottom: 0; left: 0; width: 100%; height: 4px;
+      background: var(--neon-pink); box-shadow: 0 0 15px var(--neon-pink), 0 0 30px var(--neon-pink);
+      pointer-events: none;
+    }
+    .input-display {
+      position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+      font-family: 'Courier New', monospace; font-size: 1.5rem; letter-spacing: 3px;
+      padding: 8px 24px; background: rgba(11, 14, 20, 0.8);
+      border: 1px solid rgba(0, 243, 255, 0.4); border-radius: 8px;
+      color: var(--neon-green); text-shadow: 0 0 10px rgba(0, 255, 102, 0.6);
+      min-width: 200px; text-align: center; pointer-events: none; transition: border-color 0.1s;
+    }
+    .input-display.error {
+      border-color: var(--neon-pink); color: var(--neon-pink); animation: shake 0.2s ease-in-out;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(-50%); }
+      25% { transform: translateX(calc(-50% - 8px)); }
+      75% { transform: translateX(calc(-50% + 8px)); }
+    }
+    .overlay {
+      position: absolute; inset: 0; background: rgba(11, 14, 20, 0.88);
+      backdrop-filter: blur(6px); display: flex; flex-direction: column;
+      justify-content: center; align-items: center; z-index: 20; transition: opacity 0.3s;
+    }
+    .overlay.hidden { opacity: 0; pointer-events: none; }
+    .title {
+      font-size: 3rem; font-weight: 800; color: #fff;
+      text-shadow: 0 0 15px var(--neon-cyan), 0 0 30px var(--neon-cyan);
+      margin-bottom: 10px; letter-spacing: 2px;
+    }
+    .subtitle { color: #94a3b8; margin-bottom: 30px; font-size: 1.1rem; text-align: center; padding: 0 16px; }
+    .difficulty-group { display: flex; gap: 15px; margin-bottom: 30px; flex-wrap: wrap; justify-content: center; }
+    .diff-btn {
+      padding: 12px 24px; background: transparent; border: 2px solid #475569;
+      color: #cbd5e1; border-radius: 8px; font-size: 1rem; font-weight: bold;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .diff-btn.active, .diff-btn:hover {
+      border-color: var(--neon-cyan); color: var(--neon-cyan);
+      background: rgba(0, 243, 255, 0.1); box-shadow: 0 0 15px rgba(0, 243, 255, 0.3);
+    }
+    .start-btn {
+      padding: 15px 50px; font-size: 1.3rem; font-weight: bold; letter-spacing: 2px;
+      color: #0b0e14; background: var(--neon-cyan); border: none; border-radius: 50px;
+      cursor: pointer; box-shadow: 0 0 20px rgba(0, 243, 255, 0.6); transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .start-btn:hover { transform: scale(1.05); box-shadow: 0 0 30px rgba(0, 243, 255, 0.9); }
+    .results-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px;
+      margin: 25px 0 35px; background: rgba(255, 255, 255, 0.05);
+      padding: 25px 40px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .result-item { text-align: center; }
+    .result-item .label { font-size: 0.85rem; color: #94a3b8; margin-bottom: 5px; }
+    .result-item .val { font-size: 1.8rem; font-weight: bold; color: var(--neon-green); font-family: 'Courier New', monospace; }
+    @media (max-width: 650px) {
+      .hud { padding: 10px; gap: 8px; }
+      .hud-group { gap: 10px; }
+      .stat-label { font-size: 0.6rem; }
+      .stat-value { font-size: 1rem; }
+      .mute-btn { padding: 5px 7px; font-size: 0.75rem; }
+      .title { font-size: 2rem; text-align: center; }
+      .diff-btn { padding: 10px 12px; font-size: 0.85rem; }
+      .results-grid { padding: 18px; gap: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="hud-group">
+      <div class="stat-box"><span class="stat-label">SCORE 分數</span><span class="stat-value" id="score">0</span></div>
+      <div class="stat-box"><span class="stat-label">COMBO 連擊</span><span class="stat-value combo" id="combo">0</span></div>
+      <div class="stat-box"><span class="stat-label">WPM 速度</span><span class="stat-value" id="wpm">0</span></div>
+    </div>
+    <div class="hud-group">
+      <div class="stat-box"><span class="stat-label">HP 防線耐久</span><span class="stat-value hp" id="hp">❤️❤️❤️❤️❤️</span></div>
+      <button class="mute-btn" id="muteBtn">🔊 音效開</button>
+    </div>
+  </div>
+  <div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+    <div class="defense-line"></div>
+    <div class="input-display" id="inputDisplay">準備輸入...</div>
+    <div class="overlay" id="startScreen">
+      <h1 class="title">霓虹打字防禦戰</h1>
+      <p class="subtitle">在單字撞毀底部防線前，輸入完整單字將其摧毀</p>
+      <div class="difficulty-group">
+        <button class="diff-btn active" data-diff="easy">簡單 (短單字)</button>
+        <button class="diff-btn" data-diff="medium">中等 (日常詞彙)</button>
+        <button class="diff-btn" data-diff="hard">困難 (長單字)</button>
+      </div>
+      <button class="start-btn" id="startBtn">開始防禦</button>
+    </div>
+    <div class="overlay hidden" id="gameOverScreen">
+      <h1 class="title" style="color: var(--neon-pink); text-shadow: 0 0 20px var(--neon-pink);">防線已失守</h1>
+      <div class="results-grid">
+        <div class="result-item"><div class="label">最終分數</div><div class="val" id="finalScore">0</div></div>
+        <div class="result-item"><div class="label">最高連擊</div><div class="val" id="finalMaxCombo">0</div></div>
+        <div class="result-item"><div class="label">平均 WPM</div><div class="val" id="finalWpm">0</div></div>
+        <div class="result-item"><div class="label">打字正確率</div><div class="val" id="finalAccuracy">100%</div></div>
+      </div>
+      <button class="start-btn" id="restartBtn">重新挑戰</button>
+    </div>
+  </div>
+  <script>
+    const WORD_LISTS = {
+      easy: ["cat","dog","sun","run","sky","box","red","blue","book","code","game","play","star","moon","fire","wind","time","fast","jump","type","neon","zero","hero","cool","home","work","fish","bird","tree","gold"],
+      medium: ["apple","planet","rocket","silver","energy","shield","matrix","system","dragon","shadow","forest","winter","summer","stream","bridge","castle","future","memory","python","cookie","coffee","guitar","camera","flight","garden","island","jungle","knight","mirror","nature","orange","puzzle"],
+      hard: ["cyberpunk","algorithm","keyboard","adventure","butterfly","challenge","developer","equipment","frequency","galaxy","hurricane","interface","javascript","knowledge","labyrinth","magnitude","navigation","orchestra","paradise","quantum","resonance","satellite","telescope","universe","velocity","wonderful","xylophone","yesterday","zephyr","protection"]
+    };
+    const DIFFICULTY_SETTINGS = {
+      easy: { spawnRate: 2200, minSpeed: 0.5, maxSpeed: 0.9 },
+      medium: { spawnRate: 1700, minSpeed: 0.8, maxSpeed: 1.3 },
+      hard: { spawnRate: 1300, minSpeed: 1.1, maxSpeed: 1.7 }
+    };
+    class SoundFX {
+      constructor() { this.ctx = null; this.muted = false; }
+      init() {
+        if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+      }
+      playTone(freq, type, duration, vol = 0.1) {
+        if (this.muted || !this.ctx) return;
+        const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(); osc.stop(this.ctx.currentTime + duration);
+      }
+      keyHit() { this.playTone(600 + Math.random() * 200, 'sine', 0.08, 0.08); }
+      keyError() { this.playTone(150, 'sawtooth', 0.15, 0.1); }
+      wordDestroy() {
+        this.playTone(523.25, 'triangle', 0.12, 0.12);
+        setTimeout(() => this.playTone(783.99, 'triangle', 0.18, 0.12), 60);
+      }
+      damage() { this.playTone(100, 'square', 0.3, 0.15); }
+    }
+    const sfx = new SoundFX();
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const comboEl = document.getElementById('combo');
+    const wpmEl = document.getElementById('wpm');
+    const hpEl = document.getElementById('hp');
+    const inputDisplay = document.getElementById('inputDisplay');
+    const startScreen = document.getElementById('startScreen');
+    const gameOverScreen = document.getElementById('gameOverScreen');
+    const startBtn = document.getElementById('startBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const diffBtns = document.querySelectorAll('.diff-btn');
+    let difficulty = 'easy', isPlaying = false, score = 0, combo = 0, maxCombo = 0, hp = 5;
+    let words = [], particles = [], activeWord = null, currentInput = '';
+    let lastSpawnTime = 0, gameStartTime = 0, totalKeystrokes = 0, correctKeystrokes = 0, animationId = null;
+    function resizeCanvas() {
+      canvas.width = canvas.parentElement.clientWidth;
+      canvas.height = canvas.parentElement.clientHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+    diffBtns.forEach(btn => btn.addEventListener('click', () => {
+      diffBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      difficulty = btn.dataset.diff;
+    }));
+    muteBtn.addEventListener('click', () => {
+      sfx.muted = !sfx.muted;
+      muteBtn.textContent = sfx.muted ? '🔇 音效關' : '🔊 音效開';
+    });
+    function createParticles(x, y, color, count = 20) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2, speed = 1 + Math.random() * 4;
+        particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 1, color, size: 2 + Math.random() * 3 });
+      }
+    }
+    function spawnWord() {
+      const list = WORD_LISTS[difficulty], word = list[Math.floor(Math.random() * list.length)];
+      const settings = DIFFICULTY_SETTINGS[difficulty], padding = 80;
+      const x = padding + Math.random() * Math.max(1, canvas.width - padding * 2);
+      const speedBonus = Math.min(score / 2000, 1);
+      const speed = settings.minSpeed + Math.random() * (settings.maxSpeed - settings.minSpeed) + speedBonus * 0.4;
+      words.push({ text: word, x, y: -20, speed, color: '#00f3ff' });
+    }
+    function updateHUD() {
+      scoreEl.textContent = score; comboEl.textContent = combo;
+      hpEl.textContent = '❤️'.repeat(Math.max(0, hp));
+      const minutes = (performance.now() - gameStartTime) / 60000;
+      wpmEl.textContent = minutes > 0 ? Math.round((correctKeystrokes / 5) / minutes) : 0;
+    }
+    function startGame() {
+      sfx.init(); isPlaying = true; score = 0; combo = 0; maxCombo = 0; hp = 5;
+      words = []; particles = []; activeWord = null; currentInput = '';
+      totalKeystrokes = 0; correctKeystrokes = 0;
+      gameStartTime = performance.now(); lastSpawnTime = performance.now();
+      inputDisplay.textContent = '準備輸入...'; inputDisplay.classList.remove('error');
+      startScreen.classList.add('hidden'); gameOverScreen.classList.add('hidden');
+      spawnWord(); updateHUD();
+      if (animationId) cancelAnimationFrame(animationId);
+      gameLoop(performance.now());
+    }
+    function endGame() {
+      isPlaying = false; cancelAnimationFrame(animationId);
+      const minutes = (performance.now() - gameStartTime) / 60000;
+      const finalWpm = minutes > 0 ? Math.round((correctKeystrokes / 5) / minutes) : 0;
+      const accuracy = totalKeystrokes > 0 ? Math.round(correctKeystrokes / totalKeystrokes * 100) : 100;
+      document.getElementById('finalScore').textContent = score;
+      document.getElementById('finalMaxCombo').textContent = maxCombo;
+      document.getElementById('finalWpm').textContent = finalWpm;
+      document.getElementById('finalAccuracy').textContent = accuracy + '%';
+      gameOverScreen.classList.remove('hidden');
+    }
+    window.addEventListener('keydown', e => {
+      if (!isPlaying || e.ctrlKey || e.altKey || e.metaKey) return;
+      const key = e.key.toLowerCase();
+      if (key === 'escape') {
+        activeWord = null; currentInput = ''; inputDisplay.textContent = '準備輸入...'; return;
+      }
+      if (key === 'backspace') {
+        if (currentInput.length > 0) {
+          currentInput = currentInput.slice(0, -1);
+          if (!currentInput.length) activeWord = null;
+          inputDisplay.textContent = currentInput || '準備輸入...';
+        }
+        return;
+      }
+      if (!/^[a-z]$/.test(key)) return;
+      totalKeystrokes++;
+      if (!activeWord) {
+        const candidates = words.filter(w => w.text.startsWith(key)).sort((a, b) => b.y - a.y);
+        if (candidates.length) {
+          activeWord = candidates[0]; currentInput = key; correctKeystrokes++; sfx.keyHit();
+        } else { handleTypo(); return; }
+      } else {
+        const expectedChar = activeWord.text[currentInput.length];
+        if (key === expectedChar) { currentInput += key; correctKeystrokes++; sfx.keyHit(); }
+        else { handleTypo(); return; }
+      }
+      inputDisplay.textContent = currentInput; inputDisplay.classList.remove('error');
+      if (activeWord && currentInput === activeWord.text) {
+        const idx = words.indexOf(activeWord);
+        if (idx > -1) { createParticles(activeWord.x, activeWord.y, '#00ff66', 25); words.splice(idx, 1); }
+        combo++; maxCombo = Math.max(maxCombo, combo);
+        score += Math.round(activeWord.text.length * 10 * (1 + Math.floor(combo / 5) * 0.2));
+        sfx.wordDestroy(); activeWord = null; currentInput = '';
+        inputDisplay.textContent = 'NICE!'; updateHUD();
+      }
+    });
+    function handleTypo() {
+      combo = 0; sfx.keyError(); inputDisplay.classList.remove('error');
+      void inputDisplay.offsetWidth; inputDisplay.classList.add('error'); updateHUD();
+    }
+    function gameLoop(timestamp) {
+      if (!isPlaying) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const settings = DIFFICULTY_SETTINGS[difficulty];
+      const dynamicSpawnRate = Math.max(700, settings.spawnRate - score * 0.15);
+      if (timestamp - lastSpawnTime > dynamicSpawnRate) { spawnWord(); lastSpawnTime = timestamp; }
+      ctx.font = 'bold 24px "Courier New", monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (let i = words.length - 1; i >= 0; i--) {
+        const w = words[i]; w.y += w.speed;
+        if (w.y >= canvas.height - 10) {
+          createParticles(w.x, canvas.height - 10, '#ff007f', 30); sfx.damage();
+          hp--; combo = 0;
+          if (activeWord === w) { activeWord = null; currentInput = ''; inputDisplay.textContent = '防線受創!'; }
+          words.splice(i, 1); updateHUD();
+          if (hp <= 0) { endGame(); return; }
+          continue;
+        }
+        const textWidth = ctx.measureText(w.text).width, isLocked = w === activeWord;
+        ctx.save();
+        ctx.fillStyle = isLocked ? 'rgba(0, 255, 102, 0.15)' : 'rgba(20, 26, 38, 0.75)';
+        ctx.strokeStyle = isLocked ? '#00ff66' : 'rgba(0, 243, 255, 0.5)';
+        ctx.lineWidth = isLocked ? 2 : 1;
+        ctx.beginPath(); ctx.roundRect(w.x - textWidth / 2 - 12, w.y - 18, textWidth + 24, 36, 8);
+        ctx.fill(); ctx.stroke();
+        if (isLocked) {
+          const typedPart = currentInput, remainingPart = w.text.slice(currentInput.length);
+          const totalW = ctx.measureText(w.text).width, typedW = ctx.measureText(typedPart).width;
+          const startX = w.x - totalW / 2;
+          ctx.textAlign = 'left'; ctx.fillStyle = '#00ff66'; ctx.shadowColor = '#00ff66'; ctx.shadowBlur = 10;
+          ctx.fillText(typedPart, startX, w.y);
+          ctx.fillStyle = '#ffffff'; ctx.shadowBlur = 0; ctx.fillText(remainingPart, startX + typedW, w.y);
+        } else {
+          ctx.fillStyle = '#e2e8f0'; ctx.shadowColor = '#00f3ff'; ctx.shadowBlur = 6;
+          ctx.fillText(w.text, w.x, w.y);
+        }
+        ctx.restore();
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i]; p.x += p.vx; p.y += p.vy; p.life -= 0.025;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        ctx.save(); ctx.globalAlpha = p.life; ctx.fillStyle = p.color; ctx.shadowColor = p.color; ctx.shadowBlur = 8;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      }
+      updateHUD(); animationId = requestAnimationFrame(gameLoop);
+    }
+    startBtn.addEventListener('click', startGame);
+    restartBtn.addEventListener('click', startGame);
+  </script>
+</body>
+</html>
